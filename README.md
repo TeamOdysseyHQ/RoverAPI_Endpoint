@@ -71,6 +71,15 @@ measured 45.9 ms median and 77.6 ms p95. The clock-probe half RTT was about
 1.3–1.4 ms. These runs reported no RTP packet loss, decoded-frame drops, or
 freezes. They do not establish exposure-to-screen latency.
 
+On 13 November 2026, RTP packet pacing at delivery rates of 24 and 12 Mb/s
+did not lower latency. Four 45-second trials per browser kept the Kreo encoder at
+720p60 and 6 Mb/s, with the first 10 seconds of each trial excluded. Original
+delivery measured 33.5–34.6 ms median in Firefox and 36.3–39.0 ms in Chromium.
+Pacing at 24 Mb/s measured 38.7 and 40.9 ms respectively. Pacing at 12 Mb/s measured
+44.1 and 45.0 ms. No steady-state packet loss, dropped frames, or freezes were
+measured. The experiment and its test services were removed. The original H.264
+delivery remains in use with unchanged resolution, frame rate, and encoder bitrate.
+
 Four fullscreen entry/exit cycles at 480p retained one viewer and the existing
 capture mode. Five transitions during delayed offer responses reclaimed their
 late peers. A Kreo snapshot saved successfully. Two synthetic ROS image viewers
@@ -264,6 +273,31 @@ Most directory names are self explanatory but here is a quick reference,
 * [Others Directory](app/api/others/): Additional endpoints for debugging, logging etc.
 
 
+
+## Chassis Teensy USB setup (25 November 2026)
+
+The replacement Teensy enumerates as USB `16c0:0483`, serial `20546630`.
+The old chassis rule matched serial `19091140`, so the micro-ROS agent could not
+find `/dev/chassis-teensy` even though `/dev/ttyACM0` existed. The chassis entry in
+`/etc/udev/rules.d/50-rover.rules` now reads:
+
+```udev
+SUBSYSTEM=="tty", ATTRS{idVendor}=="16c0", ATTRS{idProduct}=="0483", ATTRS{serial}=="20546630", SYMLINK+="chassis-teensy", GROUP="dialout", MODE="0660", ENV{ID_MM_PORT_IGNORE}="1"
+```
+
+This matches the board's identity rather than its USB socket or ACM number.
+The port-specific ModemManager ignore flag prevents modem probing of this serial
+port. Other device rules remain unchanged. The original rules file is backed up
+under `~/.local/share/rover-api/backups/teensy-20261125/50-rover.rules.before`.
+
+After reloading udev and triggering a change event for this device, the existing
+`ros-node1.service` connected through `/dev/chassis-teensy` without a restart.
+The enabled `rover-stack.target` already starts this agent at boot.
+An eight-second read-only check received motor-RPM telemetry at about 20 Hz and
+GPS messages at 5 Hz from `teensy_motor_node`. Motor targets and measured RPMs
+were zero. The `/imu/data` publisher existed, but no IMU messages arrived during
+that check. Firmware was not reflashed, and no motor commands were sent.
+Physical unplug/replug and reboot recovery were not tested.
 
 ## BNO055 IMU mounting and calibration (2 November 2026)
 
