@@ -119,7 +119,6 @@ The rate should be close to 20 Hz. The topics are only listed once the first rea
 
 - Tested: automated tests, and live encoder readings on the rover. Both topics published
   through rosbridge at 20 Hz.
-- Not tested yet: the joint names against the physical arm.
 
 ## About
 This repository is the API endpoint primarily for the rover's onboard computer with integrated ROS2 support via rosbridge. This document will brief you about accessing, contributing and utilizing this repository.
