@@ -360,6 +360,34 @@ class RosbridgeManager:
         }
         return self.publish(ARM_TARGET_TOPIC, "std_msgs/Float32MultiArray", message)
 
+    def publish_arm_encoder_joints(
+        self, names: list[str], angles: list[float], values: list[int]
+    ) -> bool:
+        """
+        Publish the arm controller's encoder readings.
+
+        Args:
+            names: Joint names
+            angles: Angle of each joint in degrees, in the same order as names
+            values: Raw count of each joint, in the same order as names
+        """
+        nanoseconds = time.time_ns()
+        stamp = {"sec": nanoseconds // 10**9, "nanosec": nanoseconds % 10**9}
+
+        def publish(topic: str, positions: list[float]) -> bool:
+            message = {
+                "header": {"stamp": stamp, "frame_id": ""},
+                "name": names,
+                "position": positions,
+                "velocity": [],
+                "effort": [],
+            }
+            return self.publish(topic, "sensor_msgs/JointState", message)
+
+        return publish(ARM_ENCODER_ANGLES_TOPIC, angles) and publish(
+            ARM_ENCODER_VALUES_TOPIC, [float(value) for value in values]
+        )
+
     def subscribe_arm_telemetry(self, callback: Optional[Callable] = None) -> bool:
         """Subscribe to arm/telemetry topic"""
         return self.subscribe(ARM_TELEMETRY_TOPIC, "std_msgs/String", callback)

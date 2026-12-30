@@ -23,6 +23,10 @@ ARM_TELEMETRY_TOPIC = (
 ARM_COMMAND_TOPIC = "arm/command"  # std_msgs/Int32 - Commands: 1=drop, -1=stop
 ARM_TARGET_TOPIC = "arm/target"  # std_msgs/Float32MultiArray - 6 target angles
 
+# Arm controller encoders, forwarded by the dashboard. Both are sensor_msgs/JointState.
+ARM_ENCODER_ANGLES_TOPIC = "/arm_encoder/joint_angles"  # position = degrees
+ARM_ENCODER_VALUES_TOPIC = "/arm_encoder/joint_values"  # position = raw counts, 0-4095
+
 # Science topics (matching Teensy PubSub.cpp)
 SCIENCE_DATA_TOPIC = "science_sensor_data"  # Float32MultiArray[14] - sensor readings
 SCIENCE_DRILL_DATA_TOPIC = (

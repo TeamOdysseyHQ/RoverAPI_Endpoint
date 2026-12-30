@@ -9,6 +9,7 @@ def arm_avi_l_ret() -> listOfStrings:
     return [
         "available",
         "data",
+        "arm_encoder_joints",
         "ros/command",
         "ros/target",
         "ros/telemetry/subscribe",
