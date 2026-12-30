@@ -1,4 +1,126 @@
 # RoverAPI Endpoint
+
+## Changes in the `arm_encoder` branch
+
+This branch adds one endpoint. It receives the arm controller's encoder readings from the
+dashboard and publishes them to ROS 2.
+
+```
+7 encoders -> ESP32 --USB serial--> dashboard --HTTP POST--> rover API --> ROS 2
+```
+
+**Merge together with** the `arm_encoder` branch of rover_ui, which sends the readings.
+
+### What changed
+
+| File | Change |
+| --- | --- |
+| `app/api/arm/encoder_joints.py` | New. The endpoint and its input checks |
+| `app/ros/manager.py` | Added `publish_arm_encoder_joints()` |
+| `app/ros/topics.py` | Added the two topic names |
+| `app/api/router.py`, `app/api/arm/available.py` | Registered the endpoint |
+| `tests/test_arm_encoder_joints.py` | New tests |
+
+Existing endpoints and topics are unchanged. No packages were added.
+
+### The endpoint
+
+`POST /api/arm/arm_encoder_joints`
+
+```json
+{
+  "joints": [
+    { "name": "base", "angle": 159.7, "raw": 1817 },
+    { "name": "joint_5", "angle": null, "raw": null }
+  ]
+}
+```
+
+`angle` is 0 to 360 degrees and `raw` is 0 to 4095. Use `null` for both when an encoder has
+no valid reading. Out-of-range values and repeated names return 422. If rosbridge is not
+connected it returns 503.
+
+### ROS 2 topics
+
+| Topic | Message | `position` holds |
+| --- | --- | --- |
+| `/arm_encoder/joint_angles` | `sensor_msgs/msg/JointState` | Degrees (standard JointState uses radians) |
+| `/arm_encoder/joint_values` | `sensor_msgs/msg/JointState` | Raw counts, 0-4095 |
+
+`name` holds the joint names in the same order. Match joints by name, not position, because
+joints without a valid reading are left out. These topics do not move the arm: the arm
+firmware listens to `arm/target`.
+
+### Changing the joint mapping
+
+The joint names and wiring live in one table, `ENCODERS` in
+`ARMController/ControllerFirmware/src/main.cpp`. Edit it and upload the firmware.
+The dashboard and API use whatever names the firmware sends, so neither needs a change.
+
+### Test on a laptop
+
+```sh
+uv sync --group test
+uv run --group test python -m unittest tests.test_arm_encoder_joints
+```
+
+### Copy to the rover
+
+The rover runs the API from a release folder, not from its git repository. These steps were
+used on 30 December 2026 to deploy this branch. At that time the running release had the same
+code as `master`. Check that first, so nothing on the rover is lost.
+
+1. From the folder above this repository, copy it to a new release folder. The running
+   release is not touched. Use `-avn` instead of `-av` to preview:
+
+   ```sh
+   rsync -av --no-perms --no-owner --no-group --exclude=.git --exclude=.venv \
+     --exclude=__pycache__ --exclude=/storage --exclude=/scratch \
+     RoverAPI_Endpoint/ administratror@192.168.1.3:.local/share/rover-api/releases/arm-encoder/
+   ```
+
+2. On the rover, link the existing data folder. Do this once:
+
+   ```sh
+   ln -s ~/Projects/RoverAPI_Endpoint/storage ~/.local/share/rover-api/releases/arm-encoder/storage
+   ```
+
+3. On the rover, switch the service to the new release. The API and cameras stop for a few
+   seconds, so do this while the rover is parked:
+
+   ```sh
+   printf '[Service]\nWorkingDirectory=/home/administratror/.local/share/rover-api/releases/arm-encoder\n' \
+     | sudo tee /etc/systemd/system/uv.service.d/40-arm-encoder.conf
+   sudo systemctl daemon-reload
+   sudo systemctl restart uv.service
+   ```
+
+To go back to the previous release:
+
+```sh
+sudo rm /etc/systemd/system/uv.service.d/40-arm-encoder.conf
+sudo systemctl daemon-reload
+sudo systemctl restart uv.service
+```
+
+### Check it on the rover
+
+With **Send to rover** on in the dashboard:
+
+```sh
+ros2 topic echo /arm_encoder/joint_angles
+ros2 topic echo /arm_encoder/joint_values
+ros2 topic hz /arm_encoder/joint_angles
+```
+
+The rate should be close to 20 Hz. The topics are only listed once the first reading arrives.
+
+### Review status
+
+- Tested: automated tests, and live encoder readings on the rover. Both topics published
+  through rosbridge at 20 Hz.
+
+## About
 This repository is the API endpoint primarily for the rover's onboard computer with integrated ROS2 support via rosbridge. This document will brief you about accessing, contributing and utilizing this repository.
 
 # Setup
@@ -246,6 +368,10 @@ Always perform POST requests to specific endpoints. All supported endpoints will
 - `POST /odom/subscribe` - Subscribe to odometry topic
 - `GET /odom` - Get latest odometry data
 - `POST /publish` - Publish custom messages to any topic
+
+**Arm encoder endpoint** (`/api/arm/`):
+- `POST /arm_encoder_joints` - Publish the arm controller's encoder readings. See the top of
+  this file.
 
 **ROS Status Endpoints** (`/api/ros/`):
 - `GET /status` - Get rosbridge connection status
