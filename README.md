@@ -66,40 +66,42 @@ uv run --group test python -m unittest tests.test_arm_encoder_joints
 
 ### Copy to the rover
 
-**These steps have not been run yet.** The rover runs a release folder that may differ from
-this repository, so compare them before switching.
+The rover runs the API from a release folder, not from its git repository. These steps were
+used on 30 December 2026 to deploy this branch. At that time the running release had the same
+code as `master`. Check that first, so nothing on the rover is lost.
 
-1. From the folder above this repository, preview the copy. `-n` means nothing is written:
+1. From the folder above this repository, copy it to a new release folder. The running
+   release is not touched. Use `-avn` instead of `-av` to preview:
 
    ```sh
-   rsync -avn --exclude .git --exclude .venv --exclude __pycache__ --exclude storage \
+   rsync -av --no-perms --no-owner --no-group --exclude=.git --exclude=.venv \
+     --exclude=__pycache__ --exclude=/storage --exclude=/scratch \
      RoverAPI_Endpoint/ administratror@192.168.1.3:.local/share/rover-api/releases/arm-encoder/
    ```
 
-2. If the list looks right, run it again without `n` (`rsync -av ...`). This creates a new
-   release folder and leaves the running one alone.
-3. On the rover, find the release in use and compare it with the new one:
+2. On the rover, link the existing data folder. Do this once:
 
    ```sh
-   systemctl cat uv.service
-   diff -rq <current release> ~/.local/share/rover-api/releases/arm-encoder
+   ln -s ~/Projects/RoverAPI_Endpoint/storage ~/.local/share/rover-api/releases/arm-encoder/storage
    ```
 
-4. Link the existing data into the new release, as the current one does:
+3. On the rover, switch the service to the new release. The API and cameras stop for a few
+   seconds, so do this while the rover is parked:
 
    ```sh
-   ln -s "$(readlink -f <current release>/storage)" ~/.local/share/rover-api/releases/arm-encoder/storage
-   ```
-
-5. Back up `/etc/systemd/system/uv.service.d/30-local-snapshot.conf`, point it at the new
-   release, then restart:
-
-   ```sh
+   printf '[Service]\nWorkingDirectory=/home/administratror/.local/share/rover-api/releases/arm-encoder\n' \
+     | sudo tee /etc/systemd/system/uv.service.d/40-arm-encoder.conf
    sudo systemctl daemon-reload
    sudo systemctl restart uv.service
    ```
 
-   To undo this, restore the backup and run the same two commands.
+To go back to the previous release:
+
+```sh
+sudo rm /etc/systemd/system/uv.service.d/40-arm-encoder.conf
+sudo systemctl daemon-reload
+sudo systemctl restart uv.service
+```
 
 ### Check it on the rover
 
@@ -111,14 +113,13 @@ ros2 topic echo /arm_encoder/joint_values
 ros2 topic hz /arm_encoder/joint_angles
 ```
 
-The rate should be close to 20 Hz.
+The rate should be close to 20 Hz. The topics are only listed once the first reading arrives.
 
 ### Review status
 
-- Tested: automated tests, and real encoder readings passed through the endpoint with ROS
-  replaced by a stand-in.
-- Not tested yet: publishing through the real rosbridge, and the joint names against the
-  physical arm.
+- Tested: automated tests, and live encoder readings on the rover. Both topics published
+  through rosbridge at 20 Hz.
+- Not tested yet: the joint names against the physical arm.
 
 ## About
 This repository is the API endpoint primarily for the rover's onboard computer with integrated ROS2 support via rosbridge. This document will brief you about accessing, contributing and utilizing this repository.
